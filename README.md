@@ -26,7 +26,7 @@ Implemented (minimal, just enough for mini-cocos):
 - `sys/memory.hpp`      - `unique_ptr`, `make_unique`, `default_delete`
 - `sys/array.hpp`       - `array<T, N>`
 - `sys/inplace_vector.hpp` - C++20 fixed-capacity inline sequence, C++26 core subset
-- `sys/intrusive_list.hpp` - C++20 non-owning member-hook lists, stable addresses, typed bidirectional iterators
+- `sys/intrusive_list.hpp` - C++20 non-owning lists with embedded nodes, stable addresses, typed bidirectional iterators
 - `sys/mutex.hpp`       - generic `lock_guard`, `adopt_lock` (runtime supplies locks)
 - `sys/cstring.hpp`     - C-string primitives and runtime byte operations
 - `sys/cstdarg.hpp`     - compiler variadic ABI, including `va_copy` and `va_end`
@@ -109,22 +109,22 @@ architecture-specific fast paths.
 
 ## Intrusive lists
 
-`sys::list_hook<T>` borrows its enclosing object; initialize it with `*this`.
-`sys::intrusive_list<T, &T::hook>` binds one member hook at compile time.
-It never allocates, copies, moves or destroys values. Hooks and lists are not
-copyable/movable. Insert only detached hooks; erase invalidates that iterator
+`sys::list_node<T>` borrows its enclosing object; initialize it with `*this`.
+`sys::intrusive_list<T, &T::node>` binds one member node at compile time.
+It never allocates, copies, moves or destroys values. Nodes and lists are not
+copyable/movable. Insert only detached nodes; erase invalidates that iterator
 and returns the following iterator. Other iterators remain valid. `unlink()` is
-idempotent. Destruction requires detached hooks / empty lists; standard
+idempotent. Destruction requires detached nodes / empty lists; standard
 `assert` diagnoses violations when `NDEBUG` is not defined. Checks never
 perform implicit cleanup. Define `ZSTL_ASSERT_FAILURE(expression, file, line)`
 before including zstl headers to select the embedding runtime diagnostic;
 the default calls the runtime `abort()`. No CPU trap is emitted by the list.
 Owners must synchronize updates.
-Each hook stores two links and an owner pointer, supporting non-standard-layout
+A `list_node<T>` stores two links and an owner pointer, supporting non-standard-layout
 objects without compiler-specific member offsets. If a standard-layout object
-can put its hook first, it may instead use `sys::first_member_hook`, which
+can declare its node first, it may instead use `sys::first_member_list_node`, which
 stores only the two links. Bind it with the same member-pointer list API and
 enforce the first-member layout at the object definition. `iterator_to` requires that
-object to belong to this list through the selected hook. Circular traversal
+object to belong to this list through the selected node. Circular traversal
 visits each object once, and must not mutate links; persistently held scheduler
 cursors still need explicit invalidation before removing an object.

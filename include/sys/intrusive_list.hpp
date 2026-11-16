@@ -16,17 +16,17 @@ struct list_link {
     list_link* next = this;
 };
 
-class list_hook_base : private list_link {
+class list_node_base : private list_link {
     template<class T, auto MEMBER>
     friend class ::sys::intrusive_list;
 
 public:
-    list_hook_base() noexcept = default;
-    list_hook_base(const list_hook_base&) = delete;
-    list_hook_base& operator=(const list_hook_base&) = delete;
-    list_hook_base(list_hook_base&&) = delete;
-    list_hook_base& operator=(list_hook_base&&) = delete;
-    ~list_hook_base() { assert(!is_linked()); }
+    list_node_base() noexcept = default;
+    list_node_base(const list_node_base&) = delete;
+    list_node_base& operator=(const list_node_base&) = delete;
+    list_node_base(list_node_base&&) = delete;
+    list_node_base& operator=(list_node_base&&) = delete;
+    ~list_node_base() { assert(!is_linked()); }
 
     [[nodiscard]] bool is_linked() const noexcept { return next != this; }
     void unlink() noexcept {
@@ -38,36 +38,36 @@ public:
 }  // namespace detail
 
 // Must be the first non-static data member of a standard-layout object.
-// The object and this hook are pointer-interconvertible.
-using first_member_hook = detail::list_hook_base;
+// The object and this node are pointer-interconvertible.
+using first_member_list_node = detail::list_node_base;
 
-// Other member hooks borrow their enclosing object, which must outlive them.
+// Other member nodes borrow their enclosing object, which must outlive them.
 template<class T>
-class list_hook : public detail::list_hook_base {
+class list_node : public detail::list_node_base {
     template<class U, auto MEMBER>
     friend class intrusive_list;
     T* owner_;
 
 public:
-    explicit list_hook(T& owner) noexcept : owner_(&owner) {}
+    explicit list_node(T& owner) noexcept : owner_(&owner) {}
 };
 
-// Objects and hooks have stable addresses. Insertion borrows; erase only
+// Objects and their nodes have stable addresses. Insertion borrows; erase only
 // detaches. Destruction requires an empty list and never silently unlinks.
-// One hook can be in one list at a time. Different hooks can share one object.
+// One node can be in one list at a time. An object can have multiple nodes.
 template<class T, auto MEMBER>
 class intrusive_list {
-    static constexpr bool FIRST_MEMBER = is_same_v<decltype(MEMBER), first_member_hook T::*>;
-    static_assert(FIRST_MEMBER || is_same_v<decltype(MEMBER), list_hook<T> T::*>);
+    static constexpr bool FIRST_MEMBER = is_same_v<decltype(MEMBER), first_member_list_node T::*>;
+    static_assert(FIRST_MEMBER || is_same_v<decltype(MEMBER), list_node<T> T::*>);
     static_assert(MEMBER != nullptr);
     detail::list_link head_{};
 
     static T& value(detail::list_link* node) noexcept {
         if constexpr (FIRST_MEMBER) {
             static_assert(__is_standard_layout(T));
-            return *reinterpret_cast<T*>(static_cast<first_member_hook*>(node));
+            return *reinterpret_cast<T*>(static_cast<first_member_list_node*>(node));
         } else {
-            return *static_cast<list_hook<T>*>(node)->owner_;
+            return *static_cast<list_node<T>*>(node)->owner_;
         }
     }
     static detail::list_link* link(T& object) noexcept { return &(object.*MEMBER); }
@@ -172,7 +172,7 @@ public:
     T& back() noexcept { return *rbegin(); }
     const T& back() const noexcept { return *rbegin(); }
 
-    // The object must already belong to this list, through MEMBER. Other hooks
+    // The object must already belong to this list, through MEMBER. Other nodes
     // and other lists do not make iterator_to valid; erasure invalidates it.
     iterator iterator_to(T& object) noexcept {
         assert((object.*MEMBER).is_linked());
@@ -184,14 +184,14 @@ public:
     }
     iterator insert(const_iterator position, T& object) noexcept {
         assert(position.list_ == this && position.current_);
-        auto& hook = object.*MEMBER;
-        assert(!hook.is_linked());
+        auto& member = object.*MEMBER;
+        assert(!member.is_linked());
         if constexpr (!FIRST_MEMBER) {
-            assert(hook.owner_ == &object);
+            assert(member.owner_ == &object);
         } else {
-            assert(static_cast<void*>(&hook) == static_cast<void*>(&object));
+            assert(static_cast<void*>(&member) == static_cast<void*>(&object));
         }
-        detail::list_link* node = &hook;
+        detail::list_link* node = &member;
         auto* next = position.current_;
         node->prev = next->prev;
         node->next = next;
@@ -204,7 +204,7 @@ public:
     iterator erase(const_iterator position) noexcept {
         assert(position.list_ == this && position.current_ && position.current_ != &head_);
         auto* next = position.current_->next;
-        static_cast<detail::list_hook_base*>(position.current_)->unlink();
+        static_cast<detail::list_node_base*>(position.current_)->unlink();
         return {next, this};
     }
     void clear() noexcept {
