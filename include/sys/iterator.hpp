@@ -24,10 +24,21 @@ constexpr auto size(const C& c) noexcept(noexcept(c.size())) -> decltype(c.size(
 template <class T, size_t N>
 constexpr size_t size(const T (&)[N]) noexcept { return N; }
 
-// Random-access distance only; sufficient for vector/string/array.
+namespace detail {
 template <class It>
-constexpr auto distance(It first, It last) -> decltype(last - first) {
+constexpr auto iterator_distance(It first, It last, int) -> decltype(last - first) {
     return last - first;
+}
+template <class It>
+constexpr auto iterator_distance(It first, It last, ...) -> typename It::difference_type {
+    typename It::difference_type count = 0;
+    while (first != last) { ++first; ++count; }
+    return count;
+}
+} // namespace detail
+template <class It>
+constexpr auto distance(It first, It last) -> decltype(detail::iterator_distance(first, last, 0)) {
+    return detail::iterator_distance(first, last, 0);
 }
 
 }  // namespace sys

@@ -2,6 +2,7 @@
 // Embedded storage: insertion never allocates, and only [begin(), end()) is live.
 #pragma once
 
+#include "sys/cassert.hpp"
 #include "sys/cstddef.hpp"
 #include "sys/new.hpp"
 #include "sys/type_traits.hpp"
@@ -99,7 +100,7 @@ public:
     }
     // Precondition: not empty. Capacity failure belongs to try_* insertion.
     void pop_back() noexcept {
-        if (empty()) __builtin_trap();
+        assert(!empty());
         --size_;
         if constexpr (!is_trivially_destructible_v<T>) data()[size_].~T();
     }
