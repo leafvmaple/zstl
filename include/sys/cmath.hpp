@@ -46,6 +46,32 @@ inline double ceil(double x) noexcept { return ::ceil(x); }
 inline float floor(float x) noexcept { return ::floorf(x); }
 inline double floor(double x) noexcept { return ::floor(x); }
 
+// Halfway cases round away from zero, matching std::round without requiring
+// extra C math runtime symbols beyond floor/ceil.
+inline float round(float x) noexcept {
+    if (x != x) return x;
+    if (x >= 0.0f) {
+        const float f = sys::floor(x);
+        return (x - f >= 0.5f) ? (f + 1.0f) : f;
+    }
+    const float c = sys::ceil(x);
+    return (c - x >= 0.5f) ? (c - 1.0f) : c;
+}
+inline double round(double x) noexcept {
+    if (x != x) return x;
+    if (x >= 0.0) {
+        const double f = sys::floor(x);
+        return (x - f >= 0.5) ? (f + 1.0) : f;
+    }
+    const double c = sys::ceil(x);
+    return (c - x >= 0.5) ? (c - 1.0) : c;
+}
+
+inline long lround(float x) noexcept { return static_cast<long>(sys::round(x)); }
+inline long lround(double x) noexcept { return static_cast<long>(sys::round(x)); }
+inline long long llround(float x) noexcept { return static_cast<long long>(sys::round(x)); }
+inline long long llround(double x) noexcept { return static_cast<long long>(sys::round(x)); }
+
 inline float sqrt(float x) noexcept { return ::sqrtf(x); }
 inline double sqrt(double x) noexcept { return ::sqrt(x); }
 

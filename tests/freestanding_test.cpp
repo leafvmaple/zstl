@@ -5,6 +5,7 @@
 #include <sys/vector.hpp>
 #include <sys/cstdarg.hpp>
 #include <sys/cstring.hpp>
+#include <sys/cmath.hpp>
 #include <sys/mutex.hpp>
 #include <sys/iterator.hpp>
 
@@ -29,5 +30,5 @@ int probe_utilities(FreestandingLock& lock, char* buffer, int count, ...) {
     int result = count ? va_arg(arguments, int) : 0;
     va_end(arguments);
     sys::strcpy(buffer, "abc");
-    return result + sys::strlen(buffer);
+    return result + static_cast<int>(sys::strlen(buffer)) + static_cast<int>(sys::lround(1.5f));
 }
